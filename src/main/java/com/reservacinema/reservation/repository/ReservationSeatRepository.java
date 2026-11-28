@@ -10,4 +10,6 @@ public interface ReservationSeatRepository extends JpaRepository<ReservationSeat
 
     // Assentos ocupados de uma sessão: usado para montar o mapa de disponibilidade.
     List<ReservationSeat> findByShowtimeIdAndActiveTrue(Long showtimeId);
+
+    long countByShowtimeIdAndActiveTrue(Long showtimeId);
 }
