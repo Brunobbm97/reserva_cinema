@@ -253,3 +253,29 @@ Formato de cada decisão: **Contexto → Alternativas → Decisão → Por quê 
 - **Decisão:** como nas reservas (D23), o usuário vem do token e a reserva é buscada por dono (`findByIdAndUserId`). A reserva de outra pessoa dá `404`. Só reservas `PENDING_PAYMENT` e de sessões futuras podem ser pagas.
 - **Por quê:** manter a mesma defesa de IDOR em toda ação sensível. Pagar a reserva de outro, ou pagar algo já confirmado, não deve ser possível.
 - **Consequências:** o histórico de pagamentos (`GET /api/reservations/{id}/payments`) também confere o dono antes de mostrar qualquer coisa.
+
+---
+
+# Etapa 6: relatórios do admin
+
+## D29. Relatórios com consultas de agregação no banco, não no Java
+
+- **Contexto:** o admin precisa de receita (total e por filme) e de ocupação por sessão. Esses números somam e contam muitas linhas.
+- **Alternativas:** carregar as reservas/pagamentos para a memória e somar no Java; pedir ao banco já os totais com `SUM`, `COUNT` e `GROUP BY`.
+- **Decisão:** consultas de agregação (JPQL com `sum`, `count`, `group by`) nos repositórios. O Java só monta o DTO com o resultado.
+- **Por quê:** somar no banco é muito mais eficiente — ele é feito para isso e devolve só os totais, em vez de trazer milhares de linhas pela rede. Também fica mais simples de ler.
+- **Consequências:** as consultas devolvem `Object[]` (colunas soltas), que convertemos para DTOs no service. Em projetos maiores, usaríamos "projections" para evitar o `Object[]`, mas aqui ele deixa o conceito visível.
+
+## D30. Ocupação cruza capacidade da sala com assentos ativos
+
+- **Contexto:** "quão cheia está a sessão?".
+- **Decisão:** ocupação = assentos com reserva ativa ÷ capacidade da sala. A capacidade é a contagem de assentos da sala; os vendidos são os `reservation_seats` ativos daquela sessão (os mesmos que o mapa da Etapa 3 usa). A receita da sessão soma os pagamentos aprovados das suas reservas.
+- **Por quê:** reaproveita exatamente as regras já existentes (assento ativo = ocupado), então o relatório é coerente com o mapa de assentos e com a proteção contra overbooking. Reservas canceladas não contam na ocupação, mas aparecem no relatório como `cancelledReservations`, para o admin ter o quadro completo.
+- **Consequências:** uma reserva pendente (ainda não paga) conta como assento ocupado, porque ela realmente segura o lugar. A receita, porém, só considera o que foi pago. Assim dá para ver, por exemplo, "75% ocupado, mas só parte já gerou receita".
+
+## D31. Datas opcionais com padrão de 30 dias
+
+- **Contexto:** o relatório de receita aceita um intervalo.
+- **Decisão:** `from` e `to` são opcionais; sem eles, o padrão é os últimos 30 dias. O intervalo de dias local é convertido para UTC, como na listagem de sessões (D21).
+- **Por quê:** facilita o uso (um `GET` simples já traz algo útil) e mantém a coerência de fuso com o resto do sistema.
+- **Consequências:** um padrão explícito evita varrer a tabela inteira sem necessidade.
